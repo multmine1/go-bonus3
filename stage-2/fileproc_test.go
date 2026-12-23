@@ -23,6 +23,7 @@ func files(t *testing.T) []string {
 	}
 	return []string{b, filepath.Join(dir, "missing"), a, a}
 }
+
 func TestCountFile(t *testing.T) {
 	paths := files(t)
 	if v := countFile(context.Background(), paths[0]); v.Err != nil || v.Lines != 0 || v.Words != 0 {
@@ -32,9 +33,10 @@ func TestCountFile(t *testing.T) {
 		t.Fatal(v)
 	}
 	if v := countFile(context.Background(), t.TempDir()); v.Err == nil {
-		t.Fatal("read error missing")
+		t.Fatal("countFile(directory) returned no error")
 	}
 }
+
 func TestProcess(t *testing.T) {
 	paths := files(t)
 	for _, n := range []int{1, 3, 8, 0, -1} {
@@ -45,22 +47,25 @@ func TestProcess(t *testing.T) {
 		if len(stats) != 4 || stats[0].Path != paths[2] || stats[1].Path != paths[2] || stats[2].Path != paths[0] || stats[3].Err == nil {
 			t.Fatal(stats)
 		}
-		if l, w, f := Total(stats); l != 6 || w != 8 || f != 1 {
-			t.Fatal(l, w, f)
+		if lines, words, failed := Total(stats); lines != 6 || words != 8 || failed != 1 {
+			t.Fatalf("lines=%d words=%d failed=%d, want 6, 8, 1", lines, words, failed)
 		}
 	}
 }
-func TestProcessEdgeCases(t *testing.T) {
+
+func TestProcessEmptyPaths(t *testing.T) {
 	if out, err := Process(context.Background(), nil, 0); err != nil || len(out) != 0 {
-		t.Fatal("empty")
+		t.Fatal("expected no results for empty paths")
 	}
 }
+
 func TestTotal(t *testing.T) {
-	l, w, f := Total([]Stat{{Lines: 3, Words: 10, Err: os.ErrNotExist}, {Lines: 1, Words: 2}})
-	if l != 1 || w != 2 || f != 1 {
-		t.Fatal(l, w, f)
+	lines, words, failed := Total([]Stat{{Lines: 3, Words: 10, Err: os.ErrNotExist}, {Lines: 1, Words: 2}})
+	if lines != 1 || words != 2 || failed != 1 {
+		t.Fatalf("lines=%d words=%d failed=%d, want 1, 2, 1", lines, words, failed)
 	}
 }
+
 func TestProcessCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -70,9 +75,10 @@ func TestProcessCancel(t *testing.T) {
 		}
 	}
 	if !errors.Is(countFile(ctx, "abc").Err, context.Canceled) {
-		t.Fatal("ignored cancel")
+		t.Fatal("countFile did not return context.Canceled")
 	}
 }
+
 func TestProcessTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 0)
 	defer cancel()
@@ -80,6 +86,7 @@ func TestProcessTimeout(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
 func TestProcessNoLeak(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -100,7 +107,7 @@ func TestProcessNoLeak(t *testing.T) {
 		select {
 		case <-started:
 		case <-time.After(time.Second):
-			t.Fatal("not started")
+			t.Fatal("timed out waiting for workers to start")
 		}
 	}
 	cancel()
@@ -110,10 +117,11 @@ func TestProcessNoLeak(t *testing.T) {
 			t.Fatal(err, live.Load())
 		}
 	case <-time.After(time.Second):
-		t.Fatal("blocked")
+		t.Fatal("Process did not return after cancellation")
 	}
 }
-func TestPartial(t *testing.T) {
+
+func TestProcessKeepsResultsBeforeCancel(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	out, err := process(ctx, []string{"first", "stop", "lost"}, 1, func(_ context.Context, p string) Stat {

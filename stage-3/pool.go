@@ -17,7 +17,11 @@ type Pool struct {
 }
 
 func New(workers, queue int) *Pool {
-	p := &Pool{jobs: make(chan func(), max(0, queue)), stopping: make(chan struct{}), done: make(chan struct{})}
+	p := &Pool{
+		jobs:     make(chan func(), max(0, queue)),
+		stopping: make(chan struct{}),
+		done:     make(chan struct{}),
+	}
 	workers = max(1, workers)
 	p.workers.Add(workers)
 	for range workers {
@@ -30,6 +34,7 @@ func New(workers, queue int) *Pool {
 	}
 	return p
 }
+
 func (p *Pool) Submit(task func()) error {
 	p.mu.Lock()
 	if p.closed {
@@ -46,6 +51,7 @@ func (p *Pool) Submit(task func()) error {
 		return nil
 	}
 }
+
 func (p *Pool) Shutdown(ctx context.Context) error {
 	p.mu.Lock()
 	if !p.closed {

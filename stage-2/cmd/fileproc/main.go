@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
-	"fileproc"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"runtime"
 	"time"
+
+	"fileproc"
 )
 
 func main() {
@@ -35,6 +36,6 @@ func main() {
 	for _, s := range stats {
 		fmt.Printf("%s lines=%d words=%d err=%v\n", s.Path, s.Lines, s.Words, s.Err)
 	}
-	l, w, f := fileproc.Total(stats)
-	fmt.Printf("total lines=%d words=%d failed=%d\n", l, w, f)
+	lines, words, failed := fileproc.Total(stats)
+	fmt.Printf("total lines=%d words=%d failed=%d\n", lines, words, failed)
 }

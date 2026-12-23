@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
 	"workerpool"
 )
 
@@ -19,6 +20,7 @@ func main() {
 		log.Fatal(err)
 	}
 }
+
 func run() error {
 	addr := flag.String("addr", ":8080", "listen address")
 	workers := flag.Int("workers", 4, "number of workers")
